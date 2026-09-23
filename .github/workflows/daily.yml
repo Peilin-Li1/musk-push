@@ -1,0 +1,19 @@
+name: musk-daily-push
+
+on:
+  schedule:
+    - cron: '0 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  push:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 抓取 Musk 新帖并推送微信
+        env:
+          SCKEY: ${{ secrets.SCKEY }}
+        run: python3 main.py
