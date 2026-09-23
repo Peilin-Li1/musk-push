@@ -10,7 +10,7 @@ XT_API = f"https://xtracker.polymarket.com/api/users/{HANDLE}/posts"
 TRANSLATE_API = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q={q}"
 VX_API = "https://api.vxtwitter.com/i/status/{tid}"
 PUSH_API = "https://sctapi.ftqq.com/{sckey}.send"
-UA = "Mozilla/5.0 (musk-daily-push)"
+UA = "curl/8.7.1"
 
 MAX_LEN = 400
 MAX_QUOTE_LEN = 200
