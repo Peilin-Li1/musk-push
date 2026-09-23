@@ -13,6 +13,13 @@ UA = "Mozilla/5.0 (musk-daily-push)"
 
 MAX_LEN = 400
 
+EXCLUDE_KEYWORDS = ["grok", "xai", "x.ai"]
+
+
+def is_excluded(post):
+    text = (post.get("content") or "").lower()
+    return any(k in text for k in EXCLUDE_KEYWORDS)
+
 
 def http_get_json(url, timeout=30):
     req = urllib.request.Request(url, headers={"User-Agent": UA})
@@ -55,9 +62,12 @@ def send(title, desp):
     print("push ok, messageLen:", len(desp))
 
 
-def build_digest(posts):
+def build_digest(posts, excluded=0):
     lines = []
-    lines.append("过去 24 小时 @elonmusk 新帖 **%d** 条（原文+机翻，链接可点）\n" % len(posts))
+    head = "过去 24 小时 @elonmusk 新帖 **%d** 条（原文+机翻，链接可点）" % len(posts)
+    if excluded:
+        head += "，另已滤除 Grok 相关 %d 条" % excluded
+    lines.append(head + "\n")
     for i, p in enumerate(posts, 1):
         text = (p.get("content") or "").strip()
         pid = p.get("platformId", "")
@@ -95,14 +105,17 @@ def main():
     posts = data.get("data") or []
     posts = [p for p in posts if p.get("createdAt") and since.isoformat() <= p["createdAt"]]
     posts.sort(key=lambda p: p["createdAt"])
-    print("posts in window:", len(posts))
+    total = len(posts)
+    posts = [p for p in posts if not is_excluded(p)]
+    excluded = total - len(posts)
+    print("posts in window:", total, "(filtered:", len(posts), ", excluded:", excluded, ")")
 
     now_s = now.strftime("%m/%d")
     if not posts:
-        send("Musk 今日无新帖", "过去 24 小时 @elonmusk 没有抓到新帖（或数据源暂未更新）。")
+        send("Musk 今日无新帖", "过去 24 小时 @elonmusk 没抓到合条件的新帖（Grok 相关已过滤）。")
         return
     title = f"@elonmusk 今日 {len(posts)} 帖 · {now_s}"
-    send(title, build_digest(posts))
+    send(title, build_digest(posts, excluded))
 
 
 if __name__ == "__main__":
