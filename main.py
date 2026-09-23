@@ -62,18 +62,22 @@ def build_digest(posts):
         text = (p.get("content") or "").strip()
         pid = p.get("platformId", "")
         url = f"https://x.com/{HANDLE}/status/{pid}"
+        tz8 = timezone(timedelta(hours=8))
+        try:
+            t = datetime.fromisoformat(p["createdAt"].replace("Z", "+00:00")).astimezone(tz8)
+            label = " · " + t.strftime("%m/%d %H:%M") + "（北京时间）"
+        except Exception:
+            label = ""
         disp = text
         clipped = ""
         if len(disp) > MAX_LEN:
             disp = disp[:MAX_LEN] + " …"
             clipped = "\n> *(长帖已截断，完整见链接)*"
         zh = translate(disp)
-        head = disp.replace("\n", " ").strip()
-        if len(head) > 60:
-            head = head[:60] + "…"
-        lines.append("**%d.** %s" % (i, head))
+        lines.append("**%d.**%s" % (i, label))
+        lines.append("> **原文**：%s" % disp.replace("\n", " "))
         if zh:
-            lines.append("> **中文**：%s" % zh.replace("\n", " "))
+            lines.append("> **机翻**：%s" % zh.replace("\n", " "))
         lines.append("> %s%s" % (url, clipped))
         lines.append("")
     return "\n".join(lines)
