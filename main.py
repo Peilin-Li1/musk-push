@@ -8,10 +8,12 @@ from datetime import datetime, timedelta, timezone
 HANDLE = "elonmusk"
 XT_API = f"https://xtracker.polymarket.com/api/users/{HANDLE}/posts"
 TRANSLATE_API = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q={q}"
+VX_API = "https://api.vxtwitter.com/i/status/{tid}"
 PUSH_API = "https://sctapi.ftqq.com/{sckey}.send"
 UA = "Mozilla/5.0 (musk-daily-push)"
 
 MAX_LEN = 400
+MAX_QUOTE_LEN = 200
 
 EXCLUDE_KEYWORDS = ["grok", "xai", "x.ai"]
 
@@ -19,6 +21,37 @@ EXCLUDE_KEYWORDS = ["grok", "xai", "x.ai"]
 def is_excluded(post):
     text = (post.get("content") or "").lower()
     return any(k in text for k in EXCLUDE_KEYWORDS)
+
+
+def clip(text, n):
+    text = (text or "").strip()
+    if len(text) > n:
+        return text[:n] + " …"
+    return text
+
+
+def fetch_quote_info(tid):
+    try:
+        d = http_get_json(VX_API.format(tid=tid))
+    except Exception as e:
+        print("quote fetch failed for", tid, e, file=sys.stderr)
+        return {}
+    info = {}
+    r = d.get("retweet")
+    if isinstance(r, dict) and r.get("tweetID"):
+        info["kind"] = "retweet"
+        info["author"] = r.get("user_screen_name") or ""
+        info["origin_text"] = clip(r.get("text"), MAX_LEN)
+        info["origin_url"] = r.get("tweetURL") or f"https://twitter.com/i/status/{r.get('tweetID')}"
+        return info
+    q = d.get("qrt")
+    if isinstance(q, dict):
+        info["kind"] = "quote"
+        info["author"] = q.get("user_screen_name") or ""
+        info["origin_text"] = clip(q.get("text"), MAX_QUOTE_LEN)
+        info["origin_url"] = q.get("tweetURL") or f"https://twitter.com/i/status/{q.get('tweetID')}"
+        return info
+    return {}
 
 
 def http_get_json(url, timeout=30):
@@ -78,16 +111,34 @@ def build_digest(posts, excluded=0):
             label = " · " + t.strftime("%m/%d %H:%M") + "（北京时间）"
         except Exception:
             label = ""
-        disp = text
+        qi = fetch_quote_info(pid)
+        kind = qi.get("kind")
+        header = "**%d.**%s" % (i, label)
+        if kind in ("retweet", "quote"):
+            header += "　· %s @%s" % ("转发" if kind == "retweet" else "引用", qi.get("author"))
+        lines.append(header)
+        disp = clip(text, MAX_LEN)
         clipped = ""
-        if len(disp) > MAX_LEN:
-            disp = disp[:MAX_LEN] + " …"
+        if len(text) > MAX_LEN:
             clipped = "\n> *(长帖已截断，完整见链接)*"
-        zh = translate(disp)
-        lines.append("**%d.**%s" % (i, label))
-        lines.append("> **原文**：%s" % disp.replace("\n", " "))
-        if zh:
-            lines.append("> **机翻**：%s" % zh.replace("\n", " "))
+        if kind == "retweet":
+            zh = translate(qi.get("origin_text") or "")
+            lines.append("> **原贴（@%s）**：%s" % (qi.get("author"), qi.get("origin_text", "").replace("\n", " ")))
+            if zh:
+                lines.append("> **机翻**：%s" % zh.replace("\n", " "))
+            lines.append("> 原贴：%s" % qi.get("origin_url"))
+        elif kind == "quote":
+            lines.append("> **引用原贴（@%s）**：%s" % (qi.get("author"), qi.get("origin_text", "").replace("\n", " ")))
+            lines.append("> 原贴：%s" % qi.get("origin_url"))
+            lines.append("> **Musk 原文**：%s" % disp.replace("\n", " "))
+            zh = translate(disp)
+            if zh:
+                lines.append("> **机翻**：%s" % zh.replace("\n", " "))
+        else:
+            lines.append("> **原文**：%s" % disp.replace("\n", " "))
+            zh = translate(disp)
+            if zh:
+                lines.append("> **机翻**：%s" % zh.replace("\n", " "))
         lines.append("> %s%s" % (url, clipped))
         lines.append("")
     return "\n".join(lines)
