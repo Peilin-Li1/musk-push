@@ -5,6 +5,8 @@ import urllib.parse
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
+STATE_FILE = "state.json"
+
 HANDLE = "elonmusk"
 XT_API = f"https://xtracker.polymarket.com/api/users/{HANDLE}/posts"
 TRANSLATE_API = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=zh-CN&dt=t&q={q}"
@@ -95,6 +97,19 @@ def send(title, desp):
     print("push ok, messageLen:", len(desp))
 
 
+def load_state():
+    try:
+        with open(STATE_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
+
+
+def save_state(day):
+    with open(STATE_FILE, "w", encoding="utf-8") as f:
+        json.dump({"day": day, "pushedAt": datetime.now(timezone.utc).isoformat()}, f)
+
+
 def build_digest(posts, excluded=0):
     lines = []
     head = "过去 24 小时 @elonmusk 新帖 **%d** 条（原文+机翻，链接可点）" % len(posts)
@@ -146,6 +161,15 @@ def build_digest(posts, excluded=0):
 
 def main():
     now = datetime.now(timezone.utc)
+    bjt = now.astimezone(timezone(timedelta(hours=8)))
+    day = bjt.strftime("%Y-%m-%d")
+    hhmm = bjt.strftime("%H:%M")
+    if load_state().get("day") == day:
+        print("already pushed today, skip")
+        return
+    if hhmm < "11:50":
+        print("outside push window, skip:", bjt.strftime("%Y-%m-%d %H:%M:%S"))
+        return
     since = now - timedelta(days=1)
     since_iso = since.strftime("%Y-%m-%dT%H:%M:%S.000Z")
     api_url = f"{XT_API}?startDate={urllib.parse.quote(since_iso)}"
@@ -164,9 +188,10 @@ def main():
     now_s = now.strftime("%m/%d")
     if not posts:
         send("Musk 今日无新帖", "过去 24 小时 @elonmusk 没抓到合条件的新帖（Grok 相关已过滤）。")
-        return
-    title = f"@elonmusk 今日 {len(posts)} 帖 · {now_s}"
-    send(title, build_digest(posts, excluded))
+    else:
+        title = f"@elonmusk 今日 {len(posts)} 帖 · {now_s}"
+        send(title, build_digest(posts, excluded))
+    save_state(day)
 
 
 if __name__ == "__main__":
