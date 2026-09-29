@@ -187,10 +187,17 @@ def main():
 
     now_s = now.strftime("%m/%d")
     if not posts:
-        send("Musk 今日无新帖", "过去 24 小时 @elonmusk 没抓到合条件的新帖（Grok 相关已过滤）。")
+        title = "Musk 今日无新帖"
+        desp = "过去 24 小时 @elonmusk 没抓到合条件的新帖（Grok 相关已过滤）。"
+        send(title, desp)
     else:
         title = f"@elonmusk 今日 {len(posts)} 帖 · {now_s}"
-        send(title, build_digest(posts, excluded))
+        desp = build_digest(posts, excluded)
+        send(title, desp)
+    os.makedirs("archive", exist_ok=True)
+    with open(os.path.join("archive", day + ".md"), "w", encoding="utf-8") as f:
+        f.write("# %s\n\n%s\n" % (title, desp))
+    print("archived archive/%s.md" % day)
     save_state(day)
 
 

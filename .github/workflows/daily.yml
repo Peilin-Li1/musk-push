@@ -21,5 +21,5 @@ jobs:
         run: |
           git config user.name "musk-push"
           git config user.email "Peilin-Li1@users.noreply.github.com"
-          git add state.json
+          git add state.json archive
           git diff --cached --quiet || { git commit -m "mark pushed day $(date -u +%F)"; git push; }
